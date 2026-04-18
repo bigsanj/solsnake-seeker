@@ -1,0 +1,21 @@
+{
+  "name": "SolSnake - Seeker Edition",
+  "short_name": "SolSnake",
+  "description": "Classic Snake game built for Solana Seeker. Swipe to play. Seed Vault ready.",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#0A001F",
+  "theme_color": "#8B00FF",
+  "icons": [
+    {
+      "src": "https://via.placeholder.com/192x192/8B00FF/00FF9D?text=🐍",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "https://via.placeholder.com/512x512/8B00FF/00FF9D?text=🐍",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

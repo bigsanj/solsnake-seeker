@@ -1,0 +1,291 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#8B00FF">
+    <title>SolSnake • Seeker Edition</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        
+        :root {
+            --sol-purple: #8B00FF;
+            --sol-green: #00FF9D;
+            --sol-gold: #FFD700;
+        }
+        
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background: #0A001F;
+            color: white;
+            font-family: 'Press Start 2P', system-ui;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            touch-action: none;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 10px;
+            width: 100%;
+            max-width: 420px;
+        }
+        h1 {
+            font-size: 28px;
+            color: var(--sol-green);
+            text-shadow: 0 0 20px var(--sol-green);
+        }
+        .subtitle {
+            font-size: 12px;
+            color: #00FF9D88;
+            margin-top: 4px;
+        }
+        canvas {
+            background: #1A0033;
+            border: 6px solid var(--sol-purple);
+            border-radius: 12px;
+            box-shadow: 0 0 40px rgba(139, 0, 255, 0.6);
+        }
+        .ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+        .screen {
+            background: rgba(10, 0, 31, 0.95);
+            padding: 30px 40px;
+            border-radius: 16px;
+            border: 4px solid var(--sol-purple);
+            text-align: center;
+            max-width: 90%;
+            pointer-events: all;
+        }
+        button {
+            background: var(--sol-green);
+            color: #0A001F;
+            border: none;
+            padding: 14px 32px;
+            margin: 10px;
+            font-family: 'Press Start 2P';
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 8px;
+            box-shadow: 0 0 20px var(--sol-green);
+        }
+        .score {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 18px;
+            background: rgba(0,0,0,0.6);
+            padding: 8px 16px;
+            border-radius: 8px;
+        }
+        .connect-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #FFD700;
+            color: #0A001F;
+            padding: 8px 16px;
+            font-size: 12px;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>SOL SNAKE</h1>
+        <div class="subtitle">SEEKER EDITION • SEED VAULT READY</div>
+    </header>
+
+    <canvas id="canvas" width="400" height="400"></canvas>
+
+    <div class="score" id="score">SCORE: 000</div>
+    <button onclick="toggleConnect()" class="connect-btn" id="connectBtn">🔗 CONNECT SEED VAULT</button>
+
+    <div class="ui" id="startScreen">
+        <div class="screen">
+            <h1 style="font-size:32px;margin-bottom:20px;">READY?</h1>
+            <p style="margin-bottom:30px;line-height:1.4;">Swipe or tap arrows to move<br>Eat the SOL • Grow • Survive</p>
+            <button onclick="startGame()">START GAME</button>
+            <p style="margin-top:30px;font-size:12px;">High Score: <span id="highScoreStart">000</span></p>
+        </div>
+    </div>
+
+    <div class="ui" id="gameOverScreen" style="display:none">
+        <div class="screen">
+            <h1 style="color:#FF0066">GAME OVER</h1>
+            <p style="margin:20px 0;font-size:18px">SCORE: <span id="finalScore">000</span></p>
+            <button onclick="restartGame()">PLAY AGAIN</button>
+            <div style="margin-top:20px;font-size:12px">Your score would earn SKR on-chain!</div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const GRID = 20;
+        const SIZE = canvas.width / GRID;
+
+        let snake = [{x: 10, y: 10}];
+        let dx = 1, dy = 0;
+        let food = {x: 15, y: 15};
+        let score = 0;
+        let gameInterval = null;
+        let speed = 120;
+        let gameRunning = false;
+        let lastHighScore = localStorage.getItem('solSnakeHigh') || 0;
+
+        const scoreEl = document.getElementById('score');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const finalScoreEl = document.getElementById('finalScore');
+        const highScoreStartEl = document.getElementById('highScoreStart');
+
+        function draw() {
+            ctx.fillStyle = '#1A0033';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#00FF9D';
+            snake.forEach(segment => {
+                ctx.fillRect(segment.x * SIZE, segment.y * SIZE, SIZE - 2, SIZE - 2);
+            });
+
+            ctx.fillStyle = '#00CC7A';
+            ctx.fillRect(snake[0].x * SIZE + 2, snake[0].y * SIZE + 2, SIZE - 8, SIZE - 8);
+
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(food.x * SIZE + 3, food.y * SIZE + 3, SIZE - 6, SIZE - 6);
+            ctx.fillStyle = '#FFAA00';
+            ctx.fillRect(food.x * SIZE + 8, food.y * SIZE + 8, SIZE - 16, SIZE - 16);
+        }
+
+        function update() {
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+
+            if (head.x < 0 || head.x >= GRID || head.y < 0 || head.y >= GRID) return endGame();
+
+            for (let segment of snake) {
+                if (segment.x === head.x && segment.y === head.y) return endGame();
+            }
+
+            snake.unshift(head);
+
+            if (head.x === food.x && head.y === food.y) {
+                score += 10;
+                scoreEl.textContent = `SCORE: ${score.toString().padStart(3, '0')}`;
+                
+                food = {
+                    x: Math.floor(Math.random() * GRID),
+                    y: Math.floor(Math.random() * GRID)
+                };
+                
+                if (score % 50 === 0 && speed > 50) {
+                    speed -= 10;
+                    clearInterval(gameInterval);
+                    gameInterval = setInterval(gameLoop, speed);
+                }
+            } else {
+                snake.pop();
+            }
+
+            draw();
+        }
+
+        function gameLoop() {
+            update();
+        }
+
+        function startGame() {
+            startScreen.style.display = 'none';
+            gameRunning = true;
+            score = 0;
+            speed = 120;
+            snake = [{x: 10, y: 10}];
+            dx = 1; dy = 0;
+            food = {x: 15, y: 15};
+            scoreEl.textContent = 'SCORE: 000';
+            clearInterval(gameInterval);
+            gameInterval = setInterval(gameLoop, speed);
+            draw();
+        }
+
+        function endGame() {
+            gameRunning = false;
+            clearInterval(gameInterval);
+            
+            if (score > lastHighScore) {
+                lastHighScore = score;
+                localStorage.setItem('solSnakeHigh', score);
+            }
+            
+            finalScoreEl.textContent = score.toString().padStart(3, '0');
+            gameOverScreen.style.display = 'flex';
+        }
+
+        function restartGame() {
+            gameOverScreen.style.display = 'none';
+            startScreen.style.display = 'flex';
+            highScoreStartEl.textContent = lastHighScore.toString().padStart(3, '0');
+        }
+
+        let touchStartX = 0, touchStartY = 0;
+        canvas.addEventListener('touchstart', e => {
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+        });
+
+        canvas.addEventListener('touchend', e => {
+            if (!gameRunning) return;
+            const touchEndX = e.changedTouches[0].screenX;
+            const touchEndY = e.changedTouches[0].screenY;
+            const dxTouch = touchEndX - touchStartX;
+            const dyTouch = touchEndY - touchStartY;
+
+            if (Math.abs(dxTouch) > Math.abs(dyTouch)) {
+                if (dxTouch > 30 && dx !== -1) { dx = 1; dy = 0; }
+                if (dxTouch < -30 && dx !== 1) { dx = -1; dy = 0; }
+            } else {
+                if (dyTouch > 30 && dy !== -1) { dx = 0; dy = 1; }
+                if (dyTouch < -30 && dy !== 1) { dx = 0; dy = -1; }
+            }
+        });
+
+        document.addEventListener('keydown', e => {
+            if (!gameRunning) return;
+            switch (e.key) {
+                case 'ArrowLeft': if (dx !== 1) { dx = -1; dy = 0; } break;
+                case 'ArrowRight': if (dx !== -1) { dx = 1; dy = 0; } break;
+                case 'ArrowUp': if (dy !== 1) { dx = 0; dy = -1; } break;
+                case 'ArrowDown': if (dy !== -1) { dx = 0; dy = 1; } break;
+            }
+        });
+
+        function toggleConnect() {
+            const btn = document.getElementById('connectBtn');
+            if (btn.textContent.includes('CONNECTED')) return;
+            btn.style.background = '#00FF9D';
+            btn.textContent = '✅ SEED VAULT CONNECTED';
+            alert('🔥 Connected to Seed Vault!\n\nHigh scores now eligible for SKR rewards on Seeker (demo). Enjoy the game!');
+        }
+
+        window.onload = () => {
+            highScoreStartEl.textContent = lastHighScore.toString().padStart(3, '0');
+            draw();
+        };
+    </script>
+</body>
+</html>
